@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NIFTY50 Valuation Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.3.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.0"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0f1e 0%, #121828 100%);
+            color: #f0f4f8;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px 0;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, rgba(16, 23, 42, 0.9) 0%, rgba(26, 35, 50, 0.9) 100%);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #00d4ff, #0095ff, #00d4ff);
+            animation: shimmer 3s infinite linear;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200px 0; }
+            100% { background-position: calc(200px + 100%) 0; }
+        }
+
+        .header h1 {
+            background: linear-gradient(90deg, #00d4ff, #0095ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 3.2rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .header h2 {
+            color: #94a3b8;
+            font-size: 1.4rem;
+            font-weight: 400;
+            margin-bottom: 25px;
+        }
+
+        .date-info {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(16, 23, 42, 0.8);
+            padding: 12px 25px;
+            border-radius: 50px;
+            color: #00d4ff;
+            font-weight: 600;
+            border: 1px solid rgba(64, 156, 255, 0.2);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.1);
+        }
+
+        .dashboard-summary {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: linear-gradient(145deg, rgba(16, 23, 42, 0.9), rgba(26, 35, 50, 0.9));
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .summary-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 212, 255, 0.2);
+            border-color: rgba(64, 156, 255, 0.3);
+        }
+
+        .summary-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #00d4ff, #0095ff);
+        }
+
+        .summary-card h3 {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .summary-value {
+            font-size: 2.4rem;
+            font-weight: 800;
+            color: #f0f4f8;
+            text-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+        }
+
+        .summary-value.subdued {
+            font-size: 2rem;
+            color: #cbd5e1;
+        }
+
+        .search-filter-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 25px;
+            align-items: center;
+        }
+
+        .search-box {
+            flex: 1;
+            padding: 16px 24px;
+            background: rgba(16, 23, 42, 0.8);
+            border: 1px solid rgba(64, 156, 255, 0.2);
+            border-radius: 12px;
+            color: #f0f4f8;
+            font-size: 1rem;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: #00d4ff;
+            box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.1);
+        }
+
+        .export-btn {
+            background: linear-gradient(135deg, #00d4ff, #0095ff);
+            color: #0a0f1e;
+            border: none;
+            padding: 16px 28px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .export-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 212, 255, 0.3);
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-item {
+            background: rgba(16, 23, 42, 0.8);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .stat-item:hover {
+            border-color: rgba(64, 156, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #00d4ff;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .main-table-container {
+            background: rgba(16, 23, 42, 0.8);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(64, 156, 255, 0.1);
+        }
+
+        .table-title {
+            font-size: 1.6rem;
+            color: #00d4ff;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .table-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            background: rgba(26, 35, 50, 0.8);
+            color: #cbd5e1;
+            border: 1px solid rgba(64, 156, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+            font-weight: 600;
+            backdrop-filter: blur(10px);
+        }
+
+        .btn:hover {
+            background: rgba(64, 156, 255, 0.1);
+            border-color: #00d4ff;
+        }
+
+        .btn.active {
+            background: linear-gradient(135deg, #00d4ff, #0095ff);
+            color: #0a0f1e;
+            border-color: #00d4ff;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.2);
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 12px;
+            border: 1px solid rgba(64, 156, 255, 0.1);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1400px;
+        }
+
+        th {
+            background: linear-gradient(135deg, rgba(26, 35, 50, 0.9), rgba(16, 23, 42, 0.9));
+            color: #00d4ff;
+            padding: 18px 16px;
+            text-align: left;
+            font-weight: 700;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid #00d4ff;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.3s;
+        }
+
+        th:hover {
+            background: rgba(64, 156, 255, 0.1);
+        }
+
+        th i {
+            margin-left: 8px;
+            font-size: 0.9rem;
+            opacity: 0.7;
+            transition: opacity 0.3s;
+        }
+
+        th:hover i {
+            opacity: 1;
+        }
+
+        td {
+            padding: 16px;
+            border-bottom: 1px solid rgba(64, 156, 255, 0.1);
+            transition: background-color 0.2s;
+        }
+
+        tr:hover {
+            background: linear-gradient(90deg, rgba(0, 212, 255, 0.05), rgba(0, 149, 255, 0.02));
+        }
+
+        .company-cell {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .company-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #00d4ff, #0095ff);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #0a0f1e;
+            font-weight: 800;
+            font-size: 0.95rem;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        .valuation-high {
+            color: #00ff9d;
+            font-weight: 800;
+            text-shadow: 0 0 10px rgba(0, 255, 157, 0.3);
+        }
+
+        .valuation-medium {
+            color: #ffd700;
+            font-weight: 800;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+
+        .valuation-low {
+            color: #ff6b6b;
+            font-weight: 800;
+            text-shadow: 0 0 10px rgba(255, 107, 107, 0.3);
+        }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .chart-card {
+            background: rgba(16, 23, 42, 0.8);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .chart-title {
+            font-size: 1.3rem;
+            color: #00d4ff;
+            font-weight: 700;
+        }
+
+        .chart-container {
+            height: 350px;
+            position: relative;
+        }
+
+        .sector-chart-container {
+            height: 350px;
+            position: relative;
+        }
+
+        .methodology {
+            background: rgba(16, 23, 42, 0.8);
+            border-radius: 16px;
+            padding: 35px;
+            margin-bottom: 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .methodology h3 {
+            color: #00d4ff;
+            font-size: 1.8rem;
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .methodology-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+        }
+
+        .methodology-item {
+            background: rgba(26, 35, 50, 0.9);
+            padding: 25px;
+            border-radius: 12px;
+            border-left: 4px solid #00d4ff;
+            transition: all 0.3s;
+        }
+
+        .methodology-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 212, 255, 0.2);
+        }
+
+        .methodology-item h4 {
+            color: #f0f4f8;
+            margin-bottom: 12px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .methodology-item p {
+            color: #94a3b8;
+            font-size: 0.95rem;
+            line-height: 1.7;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 30px 0;
+            color: #64748b;
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(64, 156, 255, 0.1);
+        }
+
+        .additional-features {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .feature-card {
+            background: rgba(16, 23, 42, 0.8);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(64, 156, 255, 0.1);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 212, 255, 0.2);
+        }
+
+        .feature-card h4 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .feature-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #f0f4f8;
+            margin-bottom: 10px;
+        }
+
+        .feature-desc {
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+
+        .pe-highlight {
+            background: linear-gradient(135deg, #ff6b6b, #ff8e8e);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .pe-lowlight {
+            background: linear-gradient(135deg, #00ff9d, #00e676);
+            color: #0a0f1e;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        @media (max-width: 1400px) {
+            .dashboard-summary {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            .methodology-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .additional-features {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 1100px) {
+            .stats-bar {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-summary {
+                grid-template-columns: 1fr;
+            }
+            
+            .container {
+                padding: 15px;
+            }
+            
+            .header h1 {
+                font-size: 2.4rem;
+            }
+            
+            .methodology-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .additional-features {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-chart-network"></i> NIFTY50 VALUATION DASHBOARD</h1>
+            <h2>Advanced Analysis of India's Premier 50 Companies</h2>
+            <div class="date-info">
+                <i class="fas fa-calendar-alt"></i> CMP as of December 15, 2025
+            </div>
+        </div>
+
+        <div class="dashboard-summary">
+            <div class="summary-card">
+                <h3><i class="fas fa-rupee-sign"></i> Total Market Cap</h3>
+                <div class="summary-value">₹210.6 Lakh Cr</div>
+            </div>
+            <div class="summary-card">
+                <h3><i class="fas fa-chart-line"></i> Average P/E Ratio</h3>
+                <div class="summary-value">43.2</div>
+            </div>
+            <div class="summary-card">
+                <h3><i class="fas fa-trophy"></i> Top Valuation Rank</h3>
+                <div class="summary-value">Coal India <span class="valuation-high">(6/6)</span></div>
+            </div>
+            <div class="summary-card">
+                <h3><i class="fas fa-rocket"></i> Avg. Sales Growth</h3>
+                <div class="summary-value subdued">10.4%</div>
+            </div>
+            <div class="summary-card">
+                <h3><i class="fas fa-percentage"></i> Avg. ROE</h3>
+                <div class="summary-value subdued">23.5%</div>
+            </div>
+        </div>
+
+        <div class="search-filter-container">
+            <input type="text" class="search-box" id="searchInput" placeholder="Search companies by name...">
+            <button class="export-btn" id="exportBtn">
+                <i class="fas fa-file-export"></i> Export Data
+            </button>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-value" id="totalCompanies">50</div>
+                <div class="stat-label">Total Companies</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="avgValuationRank">2.8</div>
+                <div class="stat-label">Avg Valuation Rank</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="topRanked">8</div>
+                <div class="stat-label">Rank ≥ 5</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="lowRanked">12</div>
+                <div class="stat-label">Rank ≤ 1</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="lowPE">15</div>
+                <div class="stat-label">P/E < 20</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="highROE">18</div>
+                <div class="stat-label">ROE > 20%</div>
+            </div>
+        </div>
+
+        <div class="main-table-container">
+            <div class="table-header">
+                <div class="table-title"><i class="fas fa-table"></i> Complete NIFTY50 Valuation Analysis</div>
+                <div class="table-controls">
+                    <button class="btn active" id="btn-all">All 50</button>
+                    <button class="btn" id="btn-top">Top 10</button>
+                    <button class="btn" id="btn-bottom">Bottom 10</button>
+                    <button class="btn" id="btn-high-roe">High ROE</button>
+                    <button class="btn" id="btn-low-pe">Low P/E</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table id="valuation-table">
+                    <thead>
+                        <tr>
+                            <th data-sort="name">Company <i class="fas fa-sort"></i></th>
+                            <th data-sort="cmp">CMP (₹) <i class="fas fa-sort"></i></th>
+                            <th data-sort="marketCap">Market Cap <i class="fas fa-sort"></i></th>
+                            <th data-sort="pe">P/E Ratio <i class="fas fa-sort"></i></th>
+                            <th data-sort="deRatio">Debt/Equity <i class="fas fa-sort"></i></th>
+                            <th data-sort="valuationRank">Valuation Rank <i class="fas fa-sort"></i></th>
+                            <th data-sort="roe">ROE% <i class="fas fa-sort"></i></th>
+                            <th data-sort="salesGrowth">Sales Growth <i class="fas fa-sort"></i></th>
+                            <th data-sort="peg">PEG Ratio <i class="fas fa-sort"></i></th>
+                            <th data-sort="eps">EPS (₹) <i class="fas fa-sort"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Table data will be populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="additional-features">
+            <div class="feature-card">
+                <h4><i class="fas fa-fire"></i> Highest P/E</h4>
+                <div class="feature-value" id="highestPE">Eternal Ltd</div>
+                <div class="feature-desc">P/E: 1,531.22</div>
+            </div>
+            <div class="feature-card">
+                <h4><i class="fas fa-crown"></i> Highest ROE</h4>
+                <div class="feature-value" id="highestROE">Interglobe Aviation</div>
+                <div class="feature-desc">ROE: 103.8%</div>
+            </div>
+            <div class="feature-card">
+                <h4><i class="fas fa-bolt"></i> Fastest Growth</h4>
+                <div class="feature-value" id="highestGrowth">Eternal Ltd</div>
+                <div class="feature-desc">Sales Growth: 101.8%</div>
+            </div>
+        </div>
+
+        <div class="charts-section">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div class="chart-title"><i class="fas fa-chart-bar"></i> Valuation Analytics</div>
+                    <div class="table-controls">
+                        <button class="btn active" id="chart-rank">Rank Distribution</button>
+                        <button class="btn" id="chart-pe">P/E Distribution</button>
+                        <button class="btn" id="chart-roe">ROE Distribution</button>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div class="chart-title"><i class="fas fa-chart-pie"></i> Sector Composition</div>
+                </div>
+                <div class="sector-chart-container">
+                    <canvas id="sectorChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="methodology">
+            <h3><i class="fas fa-calculator"></i> Valuation Rank Methodology</h3>
+            <div class="methodology-grid">
+                <div class="methodology-item">
+                    <h4><i class="fas fa-balance-scale"></i> Debt-to-Equity Ratio</h4>
+                    <p>Companies with D/E ratio less than 0.5 receive 1 point. Lower debt indicates stronger balance sheet and financial stability.</p>
+                </div>
+                <div class="methodology-item">
+                    <h4><i class="fas fa-chart-line"></i> Price-to-Earnings Ratio</h4>
+                    <p>Companies with P/E ratio less than 25 receive 1 point. Lower P/E suggests potential undervaluation relative to earnings.</p>
+                </div>
+                <div class="methodology-item">
+                    <h4><i class="fas fa-rocket"></i> PEG Ratio</h4>
+                    <p>Companies with PEG ratio less than 1 receive 1 point. PEG below 1 suggests growth at reasonable price.</p>
+                </div>
+                <div class="methodology-item">
+                    <h4><i class="fas fa-trend-up"></i> Sales Growth</h4>
+                    <p>Companies with sales growth above 15% receive 1 point. Higher growth indicates stronger business momentum.</p>
+                </div>
+                <div class="methodology-item">
+                    <h4><i class="fas fa-crown"></i> Return on Equity</h4>
+                    <p>Companies with ROE above 20% receive 1 point. Higher ROE indicates efficient use of shareholders' equity.</p>
+                </div>
+                <div class="methodology-item">
+                    <h4><i class="fas fa-industry"></i> Industry Comparison</h4>
+                    <p>Companies with P/E lower than industry P/E receive 1 point. Indicates relative undervaluation within sector.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>NIFTY50 VALUATION DASHBOARD • DATA AS OF DECEMBER 15, 2025</p>
+            <p>Institutional Grade Analysis • For Professional Use</p>
+        </div>
+    </div>
+
+    <script>
+        // Complete NIFTY50 data
+        const companies = [
+            { name: "Coal India", cmp: 384.45, marketCap: 236957, pe: 7.59, valuationRank: 6, roe: 38.89, salesGrowth: -0.92, peg: 0.28, deRatio: 0.13, sector: "Energy", eps: 50.64, indPE: 12.46 },
+            { name: "TCS", cmp: 3230.4, marketCap: 1168914, pe: 23.24, valuationRank: 4, roe: 52.38, salesGrowth: 3.62, peg: 2.84, deRatio: 0.1, sector: "IT", eps: 136.64, indPE: 26.38 },
+            { name: "Infosys", cmp: 1607.05, marketCap: 667439, pe: 23.73, valuationRank: 3, roe: 28.83, salesGrowth: 7.9, peg: 3.68, deRatio: 0.08, sector: "IT", eps: 67.71, indPE: 26.38 },
+            { name: "ITC", cmp: 402.3, marketCap: 503529, pe: 24.96, valuationRank: 3, roe: 27.32, salesGrowth: 9.1, peg: 2.74, deRatio: 0.01, sector: "FMCG", eps: 27.99, indPE: 44.01 },
+            { name: "ONGC", cmp: 235.35, marketCap: 296040, pe: 8.08, valuationRank: 4, roe: 10.63, salesGrowth: -1.48, peg: -0.99, deRatio: 0.48, sector: "Energy", eps: 29.04, indPE: 18.63 },
+            { name: "Tata Motors", cmp: 347.1, marketCap: 127814, pe: 9.46, valuationRank: 3, roe: 28.08, salesGrowth: -6.72, peg: 0.15, deRatio: 0.61, sector: "Auto", eps: 255.21, indPE: 34.05 },
+            { name: "Asian Paints", cmp: 2780.2, marketCap: 266613, pe: 66.34, valuationRank: 1, roe: 20.59, salesGrowth: -1.3, peg: 7.9, deRatio: 0.18, sector: "Chemicals", eps: 40.62, indPE: 42.43 },
+            { name: "SBI Life", cmp: 2036.6, marketCap: 204140, pe: 83.21, valuationRank: 0, roe: 15.13, salesGrowth: -30.75, peg: 4.89, deRatio: 0, sector: "Insurance", eps: 24.48, indPE: 85.52 },
+            { name: "Cipla", cmp: 1507.25, marketCap: 121767, pe: 22.38, valuationRank: 4, roe: 17.77, salesGrowth: 6.93, peg: 0.87, deRatio: 0.01, sector: "Pharma", eps: 67.37, indPE: 30.63 },
+            { name: "Dr Reddy's", cmp: 1277.4, marketCap: 106587, pe: 18.46, valuationRank: 5, roe: 17.96, salesGrowth: 14.04, peg: 0.49, deRatio: 0.16, sector: "Pharma", eps: 69.17, indPE: 30.63 },
+            { name: "Bharti Airtel", cmp: 2071.95, marketCap: 1242635, pe: 38.59, valuationRank: 3, roe: 23.18, salesGrowth: 25.17, peg: 0.46, deRatio: 1.77, sector: "Telecom", eps: 67.62, indPE: 50.98 },
+            { name: "Hindustan Unilever", cmp: 2292, marketCap: 538419, pe: 50.9, valuationRank: 1, roe: 20.72, salesGrowth: 2.94, peg: 9.5, deRatio: 0.04, sector: "FMCG", eps: 46.34, indPE: 44.01 },
+            { name: "HCL Technologies", cmp: 1683.8, marketCap: 457146, pe: 26.93, valuationRank: 2, roe: 25, salesGrowth: 7.52, peg: 3.08, deRatio: 0.1, sector: "IT", eps: 62.56, indPE: 26.38 },
+            { name: "NTPC", cmp: 323.85, marketCap: 314027, pe: 13.23, valuationRank: 3, roe: 12.13, salesGrowth: 1.67, peg: 1.57, deRatio: 1.33, sector: "Energy", eps: 24.49, indPE: 26.26 },
+            { name: "Bharat Electronics", cmp: 390.7, marketCap: 285630, pe: 50.14, valuationRank: 2, roe: 29.22, salesGrowth: 16.58, peg: 1.65, deRatio: 0, sector: "Industrials", eps: 7.79, indPE: 59.2 },
+            { name: "Wipro", cmp: 261.7, marketCap: 274480, pe: 20.33, valuationRank: 3, roe: 16.59, salesGrowth: 1.1, peg: 8.88, deRatio: 0.19, sector: "IT", eps: 12.89, indPE: 26.38 },
+            { name: "Power Grid", cmp: 262.3, marketCap: 243955, pe: 16.05, valuationRank: 3, roe: 17, salesGrowth: 0.8, peg: 5.79, deRatio: 1.37, sector: "Utilities", eps: 16.34, indPE: 16.05 },
+            { name: "Nestle India", cmp: 1241.75, marketCap: 239477, pe: 79.99, valuationRank: 1, roe: 83.02, salesGrowth: 6.25, peg: 7.57, deRatio: 0.1, sector: "FMCG", eps: 15.53, indPE: 48.32 },
+            { name: "Eicher Motors", cmp: 7127, marketCap: 195562, pe: 38.29, valuationRank: 3, roe: 24.1, salesGrowth: 25.37, peg: 0.93, deRatio: 0.02, sector: "Auto", eps: 186.26, indPE: 29.89 },
+            { name: "Hindalco", cmp: 847.7, marketCap: 190453, pe: 10.63, valuationRank: 3, roe: 14.02, salesGrowth: 13.19, peg: 1.66, deRatio: 0.56, sector: "Metals", eps: 79.04, indPE: 20.57 },
+            { name: "Shriram Finance", cmp: 854.6, marketCap: 160753, pe: 18.35, valuationRank: 4, roe: 15.57, salesGrowth: 19.69, peg: 0.41, deRatio: 3.87, sector: "Finance", eps: 52.45, indPE: 21.48 },
+            { name: "Trent", cmp: 4105.25, marketCap: 146024, pe: 90.03, valuationRank: 3, roe: 30.4, salesGrowth: 23.62, peg: 0.66, deRatio: 0.38, sector: "Retail", eps: 45.63, indPE: 38.26 },
+            { name: "Reliance Industries", cmp: 1556.05, marketCap: 2106396, pe: 27.49, valuationRank: 3, roe: 8.4, salesGrowth: 8.08, peg: 5.12, deRatio: 0.43, sector: "Conglomerate", eps: 61.41, indPE: 11.76 },
+            { name: "HDFC Bank", cmp: 994.6, marketCap: 1531933, pe: 21.17, valuationRank: 4, roe: 14.45, salesGrowth: 7.51, peg: 0.92, deRatio: 6.3, sector: "Banking", eps: 47.22, indPE: 15.34 },
+            { name: "ICICI Bank", cmp: 1365.2, marketCap: 976131, pe: 18.31, valuationRank: 5, roe: 17.89, salesGrowth: 10.5, peg: 0.69, deRatio: 5.58, sector: "Banking", eps: 74.91, indPE: 15.34 },
+            { name: "SBI", cmp: 967.15, marketCap: 892971, pe: 11.36, valuationRank: 4, roe: 17.2, salesGrowth: 7.62, peg: 0.38, deRatio: 11.08, sector: "Banking", eps: 89.74, indPE: 7.84 },
+            { name: "Maruti Suzuki", cmp: 16374.25, marketCap: 514845, pe: 34.83, valuationRank: 3, roe: 15.89, salesGrowth: 10.62, peg: 0.48, deRatio: 0, sector: "Auto", eps: 470.08, indPE: 34.05 },
+            { name: "M & M", cmp: 3607.55, marketCap: 448695, pe: 31.53, valuationRank: 3, roe: 18.05, salesGrowth: 20.43, peg: 1.16, deRatio: 1.53, sector: "Auto", eps: 114.45, indPE: 34.05 },
+            { name: "Kotak Mahindra Bank", cmp: 2180.5, marketCap: 433677, pe: 23.35, valuationRank: 4, roe: 15.37, salesGrowth: 9.59, peg: 1.05, deRatio: 3.62, sector: "Banking", eps: 93.42, indPE: 15.34 },
+            { name: "Sun Pharma", cmp: 1794.2, marketCap: 430297, pe: 37.27, valuationRank: 2, roe: 16.86, salesGrowth: 9.26, peg: 1.85, deRatio: 0.07, sector: "Pharma", eps: 43.55, indPE: 30.63 },
+            { name: "Axis Bank", cmp: 1284.95, marketCap: 398818, pe: 15.34, valuationRank: 4, roe: 16.3, salesGrowth: 6.09, peg: 0.6, deRatio: 7.28, sector: "Banking", eps: 83.87, indPE: 15.34 },
+            { name: "UltraTech Cement", cmp: 11695.2, marketCap: 344573, pe: 46.98, valuationRank: 2, roe: 9.29, salesGrowth: 13.08, peg: -8.75, deRatio: 0.35, sector: "Cement", eps: 248.65, indPE: 34.54 },
+            { name: "Titan Company", cmp: 3865.8, marketCap: 343183, pe: 83.11, valuationRank: 2, roe: 31.75, salesGrowth: 24.69, peg: 5.68, deRatio: 0.97, sector: "Retail", eps: 46.51, indPE: 27.51 },
+            { name: "Adani Enterprises", cmp: 2279.6, marketCap: 294751, pe: 118.52, valuationRank: 0, roe: 9.82, salesGrowth: -9.08, peg: 1.51, deRatio: 2.03, sector: "Conglomerate", eps: 60.62, indPE: 118.52 },
+            { name: "Bajaj Auto", cmp: 8915.3, marketCap: 248987, pe: 29.89, valuationRank: 3, roe: 22.77, salesGrowth: 11.83, peg: 2.88, deRatio: 0.58, sector: "Auto", eps: 298.29, indPE: 29.89 },
+            { name: "Interglobe Aviation", cmp: 4965.15, marketCap: 191934, pe: 37.92, valuationRank: 4, roe: 103.8, salesGrowth: 12.86, peg: 0.89, deRatio: 8.83, sector: "Aviation", eps: 131.02, indPE: 19.32 },
+            { name: "HDFC Life Insurance", cmp: 771.2, marketCap: 166293, pe: 87.83, valuationRank: 0, roe: 10.8, salesGrowth: -17.02, peg: 11.2, deRatio: 0.14, sector: "Insurance", eps: 8.79, indPE: 85.52 },
+            { name: "Tech Mahindra", cmp: 1576.7, marketCap: 154409, pe: 34.43, valuationRank: 2, roe: 14.62, salesGrowth: 3.3, peg: -3.2, deRatio: 0.07, sector: "IT", eps: 45.8, indPE: 26.38 },
+            { name: "Bajaj Finance", cmp: 1012.75, marketCap: 630089, pe: 34.43, valuationRank: 4, roe: 19.22, salesGrowth: 22.34, peg: 1.04, deRatio: 3.85, sector: "Finance", eps: 29.47, indPE: 21.48 },
+            { name: "Larsen & Toubro", cmp: 4090.95, marketCap: 562799, pe: 35.01, valuationRank: 3, roe: 16.55, salesGrowth: 13.33, peg: 1.53, deRatio: 1.32, sector: "Engineering", eps: 119.24, indPE: 18.86 },
+            { name: "Bajaj Finserv", cmp: 2070.4, marketCap: 330351, pe: 34.13, valuationRank: 3, roe: 13.39, salesGrowth: 12.05, peg: 1.37, deRatio: 5.13, sector: "Finance", eps: 60.61, indPE: 19.06 },
+            { name: "Adani Ports", cmp: 1510, marketCap: 326267, pe: 27.18, valuationRank: 3, roe: 18.76, salesGrowth: 22.16, peg: 0.99, deRatio: 0.85, sector: "Infrastructure", eps: 55.36, indPE: 26.3 },
+            { name: "Eternal Ltd", cmp: 298.25, marketCap: 287870, pe: 1531.22, valuationRank: 1, roe: 1.71, salesGrowth: 101.8, peg: 48.5, deRatio: 0.11, sector: "Chemicals", eps: 0.19, indPE: 42.83 },
+            { name: "JSW Steel", cmp: 1114, marketCap: 272593, pe: 44.59, valuationRank: 2, roe: 4.94, salesGrowth: 2.14, peg: -1.03, deRatio: 1.22, sector: "Metals", eps: 24.65, indPE: 21.25 },
+            { name: "Tata Steel", cmp: 172.8, marketCap: 215703, pe: 29.34, valuationRank: 2, roe: 3.89, salesGrowth: -0.42, peg: -0.53, deRatio: 1.01, sector: "Metals", eps: 5.45, indPE: 21.25 },
+            { name: "Grasim Industries", cmp: 2820.8, marketCap: 191934, pe: 44.35, valuationRank: 2, roe: 3.95, salesGrowth: 15.26, peg: -2.11, deRatio: 2.06, sector: "Cement", eps: 63.42, indPE: 34.54 },
+            { name: "Jio Financial", cmp: 299.5, marketCap: 190277, pe: 118.3, valuationRank: 1, roe: 1.23, salesGrowth: 29.97, peg: null, deRatio: 0.08, sector: "Finance", eps: 2.57, indPE: 29.31 },
+            { name: "Tata Consumer", cmp: 1153.95, marketCap: 114188, pe: 85.7, valuationRank: 1, roe: 7.01, salesGrowth: 15.34, peg: 9.14, deRatio: 0.13, sector: "FMCG", eps: 13.77, indPE: 16.8 },
+            { name: "Max Healthcare", cmp: 1083, marketCap: 105361, pe: 74.77, valuationRank: 2, roe: 12.72, salesGrowth: 32.17, peg: 3.32, deRatio: 0.33, sector: "Healthcare", eps: 13.96, indPE: 54.56 },
+            { name: "Apollo Hospitals", cmp: 7089.1, marketCap: 101919, pe: 60.96, valuationRank: 3, roe: 18.42, salesGrowth: 13.66, peg: 3.36, deRatio: 0.88, sector: "Healthcare", eps: 116.28, indPE: 54.56 }
+        ];
+
+        // State management
+        let currentDisplay = [...companies];
+        let sortState = { column: null, direction: 'asc' };
+
+        // Calculate summary statistics
+        function calculateStats() {
+            const totalMarketCap = companies.reduce((sum, company) => sum + company.marketCap, 0);
+            const avgPE = companies.reduce((sum, company) => sum + company.pe, 0) / companies.length;
+            const avgValuationRank = companies.reduce((sum, company) => sum + company.valuationRank, 0) / companies.length;
+            const topRanked = companies.filter(c => c.valuationRank >= 5).length;
+            const lowRanked = companies.filter(c => c.valuationRank <= 1).length;
+            const lowPE = companies.filter(c => c.pe < 20).length;
+            const highROE = companies.filter(c => c.roe > 20).length;
+            
+            // Find extremes
+            const highestPE = [...companies].sort((a, b) => b.pe - a.pe)[0];
+            const highestROE = [...companies].sort((a, b) => b.roe - a.roe)[0];
+            const highestGrowth = [...companies].sort((a, b) => b.salesGrowth - a.salesGrowth)[0];
+            
+            return {
+                totalMarketCap: (totalMarketCap / 100000).toFixed(1),
+                avgPE: avgPE.toFixed(1),
+                avgValuationRank: avgValuationRank.toFixed(1),
+                topRanked,
+                lowRanked,
+                lowPE,
+                highROE,
+                highestPE,
+                highestROE,
+                highestGrowth
+            };
+        }
+
+        // Update all stats
+        function updateStats() {
+            const stats = calculateStats();
+            document.getElementById('totalCompanies').textContent = currentDisplay.length;
+            document.getElementById('avgValuationRank').textContent = stats.avgValuationRank;
+            document.getElementById('topRanked').textContent = stats.topRanked;
+            document.getElementById('lowRanked').textContent = stats.lowRanked;
+            document.getElementById('lowPE').textContent = stats.lowPE;
+            document.getElementById('highROE').textContent = stats.highROE;
+            document.getElementById('highestPE').textContent = stats.highestPE.name;
+            document.getElementById('highestROE').textContent = stats.highestROE.name;
+            document.getElementById('highestGrowth').textContent = stats.highestGrowth.name;
+        }
+
+        // Format market cap
+        function formatMarketCap(cap) {
+            if (cap >= 100000) {
+                return (cap / 100000).toFixed(2) + " Lakh Cr";
+            }
+            return cap.toLocaleString('en-IN') + " Cr";
+        }
+
+        // Get company icon
+        function getCompanyIcon(name) {
+            const words = name.split(' ');
+            if (words.length >= 2) {
+                return (words[0][0] + words[1][0]).toUpperCase();
+            }
+            return name.substring(0, 2).toUpperCase();
+        }
+
+        // Get valuation rank class
+        function getRankClass(rank) {
+            if (rank >= 5) return 'valuation-high';
+            if (rank >= 3) return 'valuation-medium';
+            return 'valuation-low';
+        }
+
+        // Get color based on value
+        function getValueColor(value, type) {
+            if (type === 'pe') {
+                if (value < 20) return '#00ff9d';
+                if (value < 40) return '#ffd700';
+                return '#ff6b6b';
+            } else if (type === 'roe') {
+                if (value > 25) return '#00ff9d';
+                if (value > 15) return '#ffd700';
+                return '#ff6b6b';
+            } else if (type === 'sales') {
+                if (value > 15) return '#00ff9d';
+                if (value > 5) return '#ffd700';
+                return '#ff6b6b';
+            } else if (type === 'de') {
+                if (value < 0.5) return '#00ff9d';
+                if (value < 1.5) return '#ffd700';
+                return '#ff6b6b';
+            } else if (type === 'peg') {
+                if (value < 1) return '#00ff9d';
+                if (value < 2) return '#ffd700';
+                return '#ff6b6b';
+            }
+            return '#f0f4f8';
+        }
+
+        // Sort companies
+        function sortCompanies(column, direction) {
+            return [...currentDisplay].sort((a, b) => {
+                let aVal = a[column];
+                let bVal = b[column];
+                
+                if (column === 'name') {
+                    aVal = aVal.toLowerCase();
+                    bVal = bVal.toLowerCase();
+                }
+                
+                if (direction === 'asc') {
+                    return aVal > bVal ? 1 : -1;
+                } else {
+                    return aVal < bVal ? 1 : -1;
+                }
+            });
+        }
+
+        // Update table sort indicators
+        function updateSortIndicators(column, direction) {
+            document.querySelectorAll('th i').forEach(icon => {
+                icon.className = 'fas fa-sort';
+            });
+            
+            const currentIcon = document.querySelector(`th[data-sort="${column}"] i`);
+            if (currentIcon) {
+                currentIcon.className = direction === 'asc' ? 'fas fa-sort-up' : 'fas fa-sort-down';
+            }
+        }
+
+        // Populate table with data
+        function populateTable(companyList) {
+            const tableBody = document.getElementById('table-body');
+            tableBody.innerHTML = '';
+            
+            companyList.forEach(company => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>
+                        <div class="company-cell">
+                            <div class="company-icon">${getCompanyIcon(company.name)}</div>
+                            ${company.name}
+                        </div>
+                    </td>
+                    <td style="color: #00d4ff; font-weight: 700;">₹${company.cmp.toLocaleString('en-IN')}</td>
+                    <td style="color: #ffd700; font-weight: 600;">${formatMarketCap(company.marketCap)}</td>
+                    <td style="color: ${getValueColor(company.pe, 'pe')}; font-weight: 600;">${company.pe.toFixed(2)}</td>
+                    <td style="color: ${getValueColor(company.deRatio, 'de')}; font-weight: 600;">${company.deRatio.toFixed(2)}</td>
+                    <td class="${getRankClass(company.valuationRank)}">${company.valuationRank}/6</td>
+                    <td style="color: ${getValueColor(company.roe, 'roe')}; font-weight: 600;">${company.roe.toFixed(2)}%</td>
+                    <td style="color: ${getValueColor(company.salesGrowth, 'sales')}; font-weight: 600;">${company.salesGrowth.toFixed(2)}%</td>
+                    <td style="color: ${getValueColor(company.peg || 0, 'peg')}; font-weight: 600;">${company.peg ? company.peg.toFixed(2) : 'N/A'}</td>
+                    <td style="color: #cbd5e1; font-weight: 600;">₹${company.eps.toFixed(2)}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            updateStats();
+        }
+
+        // Initialize with all companies
+        populateTable(companies);
+
+        // Button event listeners
+        document.getElementById('btn-all').addEventListener('click', function() {
+            setActiveButton('btn-all');
+            currentDisplay = [...companies];
+            populateTable(currentDisplay);
+        });
+
+        document.getElementById('btn-top').addEventListener('click', function() {
+            setActiveButton('btn-top');
+            currentDisplay = [...companies].sort((a, b) => b.valuationRank - a.valuationRank).slice(0, 10);
+            populateTable(currentDisplay);
+        });
+
+        document.getElementById('btn-bottom').addEventListener('click', function() {
+            setActiveButton('btn-bottom');
+            currentDisplay = [...companies].sort((a, b) => a.valuationRank - b.valuationRank).slice(0, 10);
+            populateTable(currentDisplay);
+        });
+
+        document.getElementById('btn-high-roe').addEventListener('click', function() {
+            setActiveButton('btn-high-roe');
+            currentDisplay = companies.filter(c => c.roe > 25);
+            populateTable(currentDisplay);
+        });
+
+        document.getElementById('btn-low-pe').addEventListener('click', function() {
+            setActiveButton('btn-low-pe');
+            currentDisplay = companies.filter(c => c.pe < 20);
+            populateTable(currentDisplay);
+        });
+
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            if (searchTerm.length > 0) {
+                currentDisplay = companies.filter(company => 
+                    company.name.toLowerCase().includes(searchTerm)
+                );
+                populateTable(currentDisplay);
+            } else {
+                currentDisplay = [...companies];
+                populateTable(currentDisplay);
+            }
+        });
+
+        // Table header sort functionality
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.addEventListener('click', function() {
+                const column = this.getAttribute('data-sort');
+                
+                if (sortState.column === column) {
+                    sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc';
+                } else {
+                    sortState.column = column;
+                    sortState.direction = 'asc';
+                }
+                
+                updateSortIndicators(column, sortState.direction);
+                currentDisplay = sortCompanies(column, sortState.direction);
+                populateTable(currentDisplay);
+            });
+        });
+
+        function setActiveButton(activeId) {
+            ['btn-all', 'btn-top', 'btn-bottom', 'btn-high-roe', 'btn-low-pe'].forEach(id => {
+                document.getElementById(id).classList.remove('active');
+            });
+            document.getElementById(activeId).classList.add('active');
+        }
+
+        // Export functionality
+        document.getElementById('exportBtn').addEventListener('click', function() {
+            const headers = ['Company', 'CMP (₹)', 'Market Cap', 'P/E', 'Debt/Equity', 'Valuation Rank', 'ROE%', 'Sales Growth', 'PEG', 'EPS (₹)'];
+            const data = currentDisplay.map(company => [
+                company.name,
+                company.cmp,
+                formatMarketCap(company.marketCap),
+                company.pe,
+                company.deRatio,
+                `${company.valuationRank}/6`,
+                `${company.roe}%`,
+                `${company.salesGrowth}%`,
+                company.peg || 'N/A',
+                company.eps
+            ]);
+            
+            let csv = headers.join(',') + '\n';
+            csv += data.map(row => row.join(',')).join('\n');
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `nifty50_valuation_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        });
+
+        // Modern chart initialization
+        let mainChart;
+        let sectorChart;
+
+        // Initialize main chart with modern design
+        function initMainChart(type = 'rank') {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            
+            if (mainChart) {
+                mainChart.destroy();
+            }
+            
+            let data, labels, colors, label, backgroundColor;
+            
+            if (type === 'rank') {
+                const rankCounts = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0};
+                companies.forEach(company => {
+                    rankCounts[company.valuationRank]++;
+                });
+                
+                labels = ['0/6', '1/6', '2/6', '3/6', '4/6', '5/6', '6/6'];
+                data = Object.values(rankCounts);
+                backgroundColor = [
+                    'rgba(255, 107, 107, 0.8)',
+                    'rgba(255, 167, 38, 0.8)',
+                    'rgba(255, 215, 0, 0.8)',
+                    'rgba(163, 230, 53, 0.8)',
+                    'rgba(74, 222, 128, 0.8)',
+                    'rgba(0, 255, 157, 0.8)',
+                    'rgba(0, 212, 255, 0.8)'
+                ];
+                label = 'Number of Companies';
+            } else if (type === 'pe') {
+                const peRanges = {'<15': 0, '15-30': 0, '30-50': 0, '50-100': 0, '>100': 0};
+                companies.forEach(company => {
+                    if (company.pe < 15) peRanges['<15']++;
+                    else if (company.pe < 30) peRanges['15-30']++;
+                    else if (company.pe < 50) peRanges['30-50']++;
+                    else if (company.pe < 100) peRanges['50-100']++;
+                    else peRanges['>100']++;
+                });
+                
+                labels = ['<15', '15-30', '30-50', '50-100', '>100'];
+                data = Object.values(peRanges);
+                backgroundColor = [
+                    'rgba(0, 255, 157, 0.8)',
+                    'rgba(74, 222, 128, 0.8)',
+                    'rgba(255, 215, 0, 0.8)',
+                    'rgba(255, 167, 38, 0.8)',
+                    'rgba(255, 107, 107, 0.8)'
+                ];
+                label = 'P/E Ratio Distribution';
+            } else if (type === 'roe') {
+                const roeRanges = {'<10%': 0, '10-20%': 0, '20-30%': 0, '>30%': 0};
+                companies.forEach(company => {
+                    if (company.roe < 10) roeRanges['<10%']++;
+                    else if (company.roe < 20) roeRanges['10-20%']++;
+                    else if (company.roe < 30) roeRanges['20-30%']++;
+                    else roeRanges['>30%']++;
+                });
+                
+                labels = ['<10%', '10-20%', '20-30%', '>30%'];
+                data = Object.values(roeRanges);
+                backgroundColor = [
+                    'rgba(255, 107, 107, 0.8)',
+                    'rgba(255, 215, 0, 0.8)',
+                    'rgba(74, 222, 128, 0.8)',
+                    'rgba(0, 255, 157, 0.8)'
+                ];
+                label = 'ROE Distribution';
+            }
+            
+            mainChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: label,
+                        data: data,
+                        backgroundColor: backgroundColor,
+                        borderColor: backgroundColor.map(color => color.replace('0.8', '1')),
+                        borderWidth: 2,
+                        borderRadius: 8,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(16, 23, 42, 0.95)',
+                            titleColor: '#00d4ff',
+                            bodyColor: '#f0f4f8',
+                            borderColor: 'rgba(64, 156, 255, 0.3)',
+                            borderWidth: 1,
+                            padding: 12,
+                            cornerRadius: 8,
+                            displayColors: true,
+                            boxPadding: 4
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(64, 156, 255, 0.1)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: {
+                                    size: 12,
+                                    weight: '600'
+                                },
+                                padding: 8
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                color: '#f0f4f8',
+                                font: {
+                                    size: 12,
+                                    weight: '600'
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    animations: {
+                        tension: {
+                            duration: 1000,
+                            easing: 'linear'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize modern sector chart with better visibility
+        function initSectorChart() {
+            const ctx = document.getElementById('sectorChart').getContext('2d');
+            
+            // Group by sector
+            const sectorData = {};
+            companies.forEach(company => {
+                if (!sectorData[company.sector]) {
+                    sectorData[company.sector] = { marketCap: 0, count: 0 };
+                }
+                sectorData[company.sector].marketCap += company.marketCap;
+                sectorData[company.sector].count++;
+            });
+            
+            // Convert to arrays for chart
+            const sectors = Object.keys(sectorData);
+            const sectorMarketCaps = sectors.map(s => sectorData[s].marketCap);
+            const sectorCounts = sectors.map(s => sectorData[s].count);
+            
+            // Modern gradient colors
+            const sectorColors = sectors.map((_, i) => {
+                const hue = (i * 137.508) % 360; // Golden angle approximation
+                return `hsla(${hue}, 70%, 60%, 0.8)`;
+            });
+            
+            sectorChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sectors,
+                    datasets: [{
+                        data: sectorMarketCaps,
+                        backgroundColor: sectorColors,
+                        borderColor: sectorColors.map(color => color.replace('0.8', '1')),
+                        borderWidth: 2,
+                        hoverBorderWidth: 3,
+                        hoverBorderColor: '#00d4ff',
+                        hoverOffset: 15
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '55%',
+                    radius: '85%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#f0f4f8',
+                                padding: 15,
+                                font: {
+                                    size: 11,
+                                    weight: '600'
+                                },
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(16, 23, 42, 0.95)',
+                            titleColor: '#00d4ff',
+                            bodyColor: '#f0f4f8',
+                            borderColor: 'rgba(64, 156, 255, 0.3)',
+                            borderWidth: 1,
+                            padding: 12,
+                            cornerRadius: 8,
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.raw;
+                                    const total = sectorMarketCaps.reduce((a, b) => a + b, 0);
+                                    const percentage = ((value / total) * 100).toFixed(1);
+                                    const count = sectorCounts[context.dataIndex];
+                                    return `${context.label} (${count} companies): ₹${(value/100000).toFixed(2)} Lakh Cr (${percentage}%)`;
+                                }
+                            }
+                        }
+                    },
+                    layout: {
+                        padding: {
+                            right: 20
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize charts
+        initMainChart('rank');
+        initSectorChart();
+
+        // Chart button event listeners
+        document.getElementById('chart-rank').addEventListener('click', function() {
+            setActiveChartButton('chart-rank');
+            initMainChart('rank');
+        });
+
+        document.getElementById('chart-pe').addEventListener('click', function() {
+            setActiveChartButton('chart-pe');
+            initMainChart('pe');
+        });
+
+        document.getElementById('chart-roe').addEventListener('click', function() {
+            setActiveChartButton('chart-roe');
+            initMainChart('roe');
+        });
+
+        function setActiveChartButton(activeId) {
+            ['chart-rank', 'chart-pe', 'chart-roe'].forEach(id => {
+                document.getElementById(id).classList.remove('active');
+            });
+            document.getElementById(activeId).classList.add('active');
+        }
+
+        // Initial stats calculation
+        updateStats();
+    </script>
+</body>
+</html>
